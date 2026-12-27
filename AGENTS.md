@@ -18,7 +18,7 @@ contributions to `eGovFramework/egovframe-msa-common-components`.
 Upstream's existing workflows target `main`. The separate fork CI targets
 `work` PRs and pushes and runs, for the 11 modules in upstream CI (JDK 17): Maven package
 with tests skipped, then `mvn test` against a MySQL 8.0.33 container prepared like
-`docker-compose/mysql` (DB/account `com`, `docker-compose/mysql/init/*.sql`). The test step is
+`docker-compose/mysql` (DB/account `com`, `DATABASE/mysql/*.sql`). The test step is
 fork-only; upstream `build.yml` stays `-DskipTests`. Use that result as the baseline check. For changes outside its tested scope,
 add a targeted verification and record the exact command/result in the PR.
 

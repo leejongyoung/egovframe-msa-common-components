@@ -1,16 +1,14 @@
 package egovframework.com.uat.uap.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.when;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -21,76 +19,45 @@ import egovframework.com.uat.uap.service.LoginPolicyVO;
 
 class EgovLoginPolicyServiceImplUnitTest {
 
+    private final EgovLoginPolicyRepository repository = mock(EgovLoginPolicyRepository.class);
+    private final EgovLoginPolicyServiceImpl service = new EgovLoginPolicyServiceImpl(repository, mock(JPAQueryFactory.class));
+    private final Map<String, String> admin = Map.of("userId", "ADMIN", "uniqId", "admin-uniq");
+    private final LoginPolicyVO request = new LoginPolicyVO();
+    private final LoginPolicy existing = new LoginPolicy();
+
+    @BeforeEach
+    void setUp() {
+        request.setEmployerId("USER1");
+        existing.setEmployerId("USER1");
+        existing.setFrstRegisterId(admin.get("uniqId"));
+        existing.setIpInfo("192.168.1.1");
+        when(repository.findById("USER1")).thenReturn(Optional.of(existing));
+    }
+
     @Test
     void detail_allowsAdminToViewOtherUserPolicy() {
-        // given
-        LoginPolicyVO loginPolicyVO = new LoginPolicyVO();
-        loginPolicyVO.setEmployerId("USER1"); // 다른 사용자의 정책
-        Map<String, String> userInfo = new HashMap<>();
-        userInfo.put("userId", "ADMIN"); // 관리자
-        userInfo.put("userName", "관리자");
-        userInfo.put("uniqId", "admin-uniq");
-
-        // Mockito mock으로 repository 동작 설정
-        EgovLoginPolicyRepository mockRepository = mock(EgovLoginPolicyRepository.class);
-        JPAQueryFactory mockQueryFactory = mock(JPAQueryFactory.class);
-        EgovLoginPolicyServiceImpl service = new EgovLoginPolicyServiceImpl(mockRepository, mockQueryFactory);
-
-        // when
-        LoginPolicyVO result = service.detail(loginPolicyVO, userInfo);
-
-        // then - 예외 없이 실행되어야 함 (owner 검사 제거됨)
-        assertThat(result).isNotNull();
+        existing.setFrstRegisterId("other-admin");
+        LoginPolicyVO result = service.detail(request, admin);
         assertThat(result.getEmployerId()).isEqualTo("USER1");
+        assertThat(result.getIpInfo()).isEqualTo("192.168.1.1");
     }
 
     @Test
-    void update_allowsAdminToUpdateOtherUserPolicy() {
-        // given
-        LoginPolicyVO loginPolicyVO = new LoginPolicyVO();
-        loginPolicyVO.setEmployerId("USER1");
-        loginPolicyVO.setIpInfo("192.168.1.100");
-        loginPolicyVO.setLmttAt("Y");
-        loginPolicyVO.setDplctPermAt("N");
-        Map<String, String> userInfo = new HashMap<>();
-        userInfo.put("userId", "ADMIN");
-        userInfo.put("uniqId", "admin-uniq");
+    void save_allowsRegistrantToUpdateOtherUserPolicy() {
+        request.setIpInfo("192.168.1.100");
+        request.setLmttAt("Y");
+        when(repository.save(existing)).thenReturn(existing);
 
-        EgovLoginPolicyRepository mockRepository = mock(EgovLoginPolicyRepository.class);
-        JPAQueryFactory mockQueryFactory = mock(JPAQueryFactory.class);
-        EgovLoginPolicyServiceImpl service = new EgovLoginPolicyServiceImpl(mockRepository, mockQueryFactory);
+        LoginPolicyVO result = service.save(request, admin);
 
-        // Mockito 설정: findById가 기존 엔티티 반환
-        LoginPolicy existingEntity = mock(LoginPolicy.class);
-        when(mockRepository.findById("USER1")).thenReturn(Optional.of(existingEntity));
-        when(mockRepository.save(any())).thenReturn(existingEntity);
-
-        // when
-        LoginPolicyVO result = service.update(loginPolicyVO, userInfo);
-
-        // then
-        assertThat(result).isNotNull();
-        verify(mockRepository).save(any());
+        assertThat(result.getIpInfo()).isEqualTo("192.168.1.100");
+        assertThat(result.getLmttAt()).isEqualTo("Y");
+        assertThat(result.getLastUpdusrId()).isEqualTo(admin.get("uniqId"));
     }
 
     @Test
-    void delete_allowsAdminToDeleteOtherUserPolicy() {
-        // given
-        LoginPolicyVO loginPolicyVO = new LoginPolicyVO();
-        loginPolicyVO.setEmployerId("USER1");
-        Map<String, String> userInfo = new HashMap<>();
-        userInfo.put("userId", "ADMIN");
-        userInfo.put("uniqId", "admin-uniq");
-
-        EgovLoginPolicyRepository mockRepository = mock(EgovLoginPolicyRepository.class);
-        JPAQueryFactory mockQueryFactory = mock(JPAQueryFactory.class);
-        EgovLoginPolicyServiceImpl service = new EgovLoginPolicyServiceImpl(mockRepository, mockQueryFactory);
-
-        // when
-        service.delete(loginPolicyVO, userInfo);
-
-        // then
-        verify(mockRepository).deleteById("USER1");
+    void delete_allowsRegistrantToDeleteOtherUserPolicy() {
+        service.delete(request, admin);
+        verify(repository).delete(existing);
     }
-
 }
