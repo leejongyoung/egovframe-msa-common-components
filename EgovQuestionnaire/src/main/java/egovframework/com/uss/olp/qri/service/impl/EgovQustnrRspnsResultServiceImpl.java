@@ -188,7 +188,6 @@ public class EgovQustnrRspnsResultServiceImpl extends EgovAbstractServiceImpl im
                 repository.save(qustnrRspnsResult);
             }
             return true;
-        //2026.02.28 KISA 보안취약점 조치
         } catch (FdlException e) {
             return false;
         }
@@ -196,7 +195,7 @@ public class EgovQustnrRspnsResultServiceImpl extends EgovAbstractServiceImpl im
 
     @Override
     public List<QustnrRspnsResultMCStatsDTO> qustnrRspnsResultMCStats(QustnrRspnsResultVO qustnrRspnsResultVO, Map<String, String> userInfo) {
-        assertQestnrOwner(qustnrRspnsResultVO.getQustnrTmplatId(), qustnrRspnsResultVO.getQestnrId(), userInfo);
+        assertLoggedIn(userInfo);
 
         QQustnrIem qustnrIem = QQustnrIem.qustnrIem;
         QQustnrRspnsResult qustnrRspnsResult = QQustnrRspnsResult.qustnrRspnsResult;
@@ -253,7 +252,7 @@ public class EgovQustnrRspnsResultServiceImpl extends EgovAbstractServiceImpl im
 
     @Override
     public List<QustnrRspnsResultESStatsDTO> qustnrRspnsResultESStats(QustnrRspnsResultVO qustnrRspnsResultVO, Map<String, String> userInfo) {
-        assertQestnrOwner(qustnrRspnsResultVO.getQustnrTmplatId(), qustnrRspnsResultVO.getQestnrId(), userInfo);
+        assertLoggedIn(userInfo);
         QQustnrRspnsResult qustnrRspnsResult = QQustnrRspnsResult.qustnrRspnsResult;
 
         List<QustnrRspnsResult> results = queryFactory
@@ -261,7 +260,7 @@ public class EgovQustnrRspnsResultServiceImpl extends EgovAbstractServiceImpl im
                 .from(qustnrRspnsResult)
                 .where(qustnrRspnsResult.qustnrRspnsResultId.qustnrTmplatId.eq(qustnrRspnsResultVO.getQustnrTmplatId())
                         .and(qustnrRspnsResult.qustnrRspnsResultId.qestnrId.eq(qustnrRspnsResultVO.getQestnrId()))
-                        .and(qustnrRspnsResult.qustnrRspnsResultId.isNull().or(qustnrRspnsResult.qustnrIemId.eq(""))))
+                        .and(qustnrRspnsResult.qustnrIemId.isNull().or(qustnrRspnsResult.qustnrIemId.eq(""))))
                 .fetch();
 
         List<QustnrRspnsResultESStatsDTO> content = results.stream().map(qrr -> {
@@ -278,21 +277,11 @@ public class EgovQustnrRspnsResultServiceImpl extends EgovAbstractServiceImpl im
         return content;
     }
 
-    private void assertQestnrOwner(String qustnrTmplatId, String qestnrId, Map<String, String> userInfo) {
+    // 설문 통계는 설문 참여 화면에서도 조회하므로 등록자 확인 대신 로그인 여부만 확인한다.
+    private void assertLoggedIn(Map<String, String> userInfo) {
         String uniqId = userInfo != null ? userInfo.get("uniqId") : null;
         if (ObjectUtils.isEmpty(uniqId)) {
             throw new IllegalStateException("인증 정보가 없습니다.");
-        }
-        QestnrInfoId qestnrInfoId = new QestnrInfoId();
-        qestnrInfoId.setQustnrTmplatId(qustnrTmplatId);
-        qestnrInfoId.setQestnrId(qestnrId);
-        QestnrInfo qestnrInfo = qestnrInfoRepository.findById(qestnrInfoId).orElse(null);
-        if (qestnrInfo == null) {
-            throw new IllegalStateException("권한이 없습니다.");
-        }
-        // 2026.07.13 KISA 보안취약점 조치
-        if (!Objects.equals(uniqId, qestnrInfo.getFrstRegisterId())) {
-            throw new IllegalStateException("권한이 없습니다.");
         }
     }
 

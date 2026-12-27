@@ -44,7 +44,7 @@ jobs:
         run: mvn -B -ntp -f ${{ matrix.module }}/pom.xml package -DskipTests
       # 테스트 단계는 fork 전용이다. upstream build.yml 은 -DskipTests 만 실행한다.
       # DB 조건은 docker-compose/mysql 과 같다(mysql:8.0.33, DB/계정 com, 비밀번호 com01,
-      # --lower_case_table_names=1, utf8mb4, docker-compose/mysql/init/*.sql 적용).
+      # --lower_case_table_names=1, utf8mb4, DATABASE/mysql/*.sql 적용).
       # CI 전용 컨테이너라 root 비밀번호는 실행마다 새로 만든 임의 값을 쓰고 외부에 노출하지 않는다.
       - name: Start MySQL for tests
         run: |
@@ -53,7 +53,7 @@ jobs:
             -e MYSQL_USER=com -e MYSQL_PASSWORD=com01 -e MYSQL_DATABASE=com \
             -e TZ=Asia/Seoul \
             -p 127.0.0.1:3306:3306 \
-            -v "$GITHUB_WORKSPACE/docker-compose/mysql/init:/docker-entrypoint-initdb.d:ro" \
+            -v "$GITHUB_WORKSPACE/DATABASE/mysql:/docker-entrypoint-initdb.d:ro" \
             mysql:8.0.33 \
             --character-set-server=utf8mb4 \
             --collation-server=utf8mb4_unicode_ci \
@@ -73,6 +73,13 @@ jobs:
           docker logs ci-mysql | tail -50
           exit 1
       - name: Test module
+        env:
+          SPRING_CLOUD_CONFIG_ENABLED: 'false'
+          EUREKA_CLIENT_ENABLED: 'false'
+          DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+          DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/com?connectionCollation=utf8mb4_unicode_ci
+          DATASOURCE_USERNAME: com
+          DATASOURCE_PASSWORD: com01
         run: mvn -B -ntp -f ${{ matrix.module }}/pom.xml test
       - name: Dump MySQL log on failure
         if: failure()

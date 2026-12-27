@@ -103,7 +103,12 @@ public class EgovAuthorInfoServiceImpl extends EgovAbstractServiceImpl implement
         if (userInfo == null || ObjectUtils.isEmpty(userInfo.get("uniqId"))) {
             throw new IllegalStateException("인증 정보가 없습니다.");
         }
-        // 2026.07.13 KISA 보안취약점 조치 - 권한 마스터 데이터는 인증된 사용자만 접근
+        // 권한 마스터 데이터는 인증된 사용자만 접근
+    }
+
+    @Override
+    public boolean exists(AuthorInfoVO authorInfoVO) {
+        return repository.existsById(authorInfoVO.getAuthorCode());
     }
 
 }
