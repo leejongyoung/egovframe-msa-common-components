@@ -26,6 +26,8 @@ def main() -> None:
     )
     for issue in issues:
         number = issue["number"]
+        if number == 37:  # Permanent upstream PR monitor, not a work item.
+            continue
         body = issue["body"] or ""
         if " " in CHECKBOX_RE.findall(body):
             continue

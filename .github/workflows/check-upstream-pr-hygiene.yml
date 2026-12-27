@@ -1,29 +1,34 @@
-name: Check upstream PR head hygiene
+name: Monitor upstream PRs and check submission branches
 
-# The default branch owns the schedule, so it also checks PR heads created
-# from branches that never contained this workflow.
 on:
-    schedule:
-        - cron: "45 15 * * *"
-    workflow_dispatch:
+  schedule:
+    - cron: '45 15 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-pr-monitor
+  cancel-in-progress: false
 
 jobs:
-    check:
-        if: github.repository == 'leejongyoung/egovframe-msa-common-components'
-        runs-on: ubuntu-latest
-        steps:
-            - name: Flag upstream PRs using a development branch as head
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              run: |
-                  set -euo pipefail
-                  prs="$(gh pr list --repo eGovFramework/egovframe-msa-common-components \
-                    --author leejongyoung --state open --limit 1000 \
-                    --json number,headRefName,url)"
-                  bad="$(echo "$prs" | jq -r '.[] | select(.headRefName | startswith("upstream-submit/") | not) | "#\(.number) (head: \(.headRefName)) \(.url)"')"
-                  if [ -n "$bad" ]; then
-                    echo '::error::Open upstream PRs must use disposable upstream-submit/* heads.'
-                    echo "$bad"
-                    exit 1
-                  fi
-                  echo 'All open upstream PRs use disposable submission heads.'
+  check:
+    if: github.repository == 'leejongyoung/egovframe-msa-common-components' && github.ref == 'refs/heads/work'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: leejongyoung/egovframe-docs
+          ref: fc147f6aae6c295bfa6f26d7b871beb86c4047ea
+          sparse-checkout: |
+            /scripts/fork_github.py
+            /scripts/monitor_upstream_prs.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Update fork PR monitor and flag non-disposable submission branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_REPOSITORY: eGovFramework/egovframe-msa-common-components
+          MONITOR_ISSUE: '37'
+        run: python3 scripts/monitor_upstream_prs.py --publish
