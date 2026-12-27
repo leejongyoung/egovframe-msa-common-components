@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-REVISION = '4b1a7b774dd30bb1f3203733e887090ff9a41a4a'
+REVISION = '78762e52ac5e2978719599792e076b41e6429531'
 
 if sys.argv[1:3] != ['work', 'main']:
     sys.exit('usage: python3 scripts/open_upstream_pr.py work main --pr NUMBER --issue NUMBER --title TITLE [--publish]')
