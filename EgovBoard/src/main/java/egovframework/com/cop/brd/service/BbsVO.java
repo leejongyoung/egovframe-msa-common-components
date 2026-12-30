@@ -1,5 +1,6 @@
 package egovframework.com.cop.brd.service;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import egovframework.com.cop.bbs.service.EgovDefaultVO;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -11,7 +12,7 @@ import java.io.Serializable;
 
 @Getter
 @Setter
-@NoArgsConstructor
+@NoArgsConstructor(onConstructor_ = @JsonCreator)
 @AllArgsConstructor
 public class BbsVO extends EgovDefaultVO implements Serializable {
 
