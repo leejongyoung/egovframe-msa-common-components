@@ -1,7 +1,7 @@
 # 표준프레임워크 MSA 공통컴포넌트
 [![eGovFrame](https://img.shields.io/badge/eGovFrame-5.1.0-134F8C?labelColor=white&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzMuMjgyIDE3My4yODIiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNzMuMjgyIDg2LjY1YzAgNDcuODQ0LTM4Ljc5NCA4Ni42MzItODYuNjQ2IDg2LjYzMkMzOC43OTkgMTczLjI4MiAwIDEzNC40OTQgMCA4Ni42NSAwIDM4Ljc4OCAzOC43OTkgMCA4Ni42MzYgMGM0Ny44NTIgMCA4Ni42NDYgMzguNzg4IDg2LjY0NiA4Ni42NSIvPjxwYXRoIGZpbGw9IiMwMDM3NjQiIGQ9Ik0xMjcuMzg5IDgwLjU5OGMtMTMuNzkxLTkuMzY1LTMxLjQzOS01LjU0Mi00MC43MTcgOC41MzMtNy43MiAxMS43NjctMTkuNDA1IDEzLjIzNS0yMy45MDYgMTMuMjM1LTE0Ljc1MSAwLTI0LjgyNC0xMC4zNjctMjcuODE4LTIxLjA5NWgtLjAxYy0uMDM5LS4xMDgtLjA1OS0uMi0uMDktLjMwNy0uMDI1LS4xMi0uMDU2LS4yMzMtLjA4OS0uMzY2LTEuMTc3LTQuNDY3LTEuNDY3LTYuNjA5LTEuNDY3LTExLjM2OCAwLTI1LjY1IDI2LjMyMS01NC4yMTMgNjQuMjE1LTU0LjIxMyAzOC44MjkgMCA2MS4wNSAyOS41NDUgNjYuNzggNDUuOTc5LS4xMDctLjI5NS0uMjA5LS41ODEtLjI5MS0uODc3LTExLjAxNS0zMi4xMjUtNDEuNDc0LTU1LjIxNi03Ny4zNTctNTUuMjE2LTQ1LjEzIDAtODEuNzI5IDM2LjU5LTgxLjcyOSA4MS43MzkgMCA0MC4zNTEgMjkuMTA4IDc0Ljg5MSA2OS40NzkgNzQuODkxIDMyLjE5NyAwIDUzLjg0Mi0xOC4wNTIgNjMuNzU3LTQyLjkzIDUuNDUtMTMuNjE0IDEuNTk1LTI5LjYwNS0xMC43NTctMzguMDA1Ii8%2BPHBhdGggZmlsbD0iI2U0MDMyZSIgZD0iTTE2NC43ODggNjIuNTg5Yy00Ljc3Ny0xNi4wMjYtMjcuMTUzLTQ3LjU3MS02Ny4yODItNDcuNTcxLTM3Ljg5NCAwLTY0LjIxNCAyOC41NjMtNjQuMjE0IDU0LjIxMiAwIDQuNzU5LjI5IDYuOTAxIDEuNDY2IDExLjM2OC0uNDg5LTEuOTUxLS43NC0zLjkwOC0uNzQtNS44MjMgMC0yNi43MjEgMjYuNzQxLTQ1LjIyNyA1NC4yNDgtNDUuMjI3IDM3LjIxOCAwIDY3LjM4OCAzMC4xNzQgNjcuMzg4IDY3LjM5IDAgMjkuMTczLTE2Ljc4NSA1NC40MzctNDEuMTc5IDY2LjU2NXYuMDIzYzMxLjQ1NS0xMS4zOTEgNTMuOTA4LTQxLjUxMiA1My45MDgtNzYuODg0IDAtOC4zNzgtMS4xMjctMTUuNzU5LTMuNTk1LTI0LjA1MyIvPjwvc3ZnPg%3D%3D)](https://www.egovframe.go.kr)
 [![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-F2F4F9?logo=spring-boot)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-F2F4F9?logo=spring-boot)](https://spring.io/projects/spring-boot)
 [![maven](https://img.shields.io/badge/Maven-C71A36?logo=apache-maven&logoColor=white)](https://maven.apache.org/)
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
 [![html5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
@@ -18,9 +18,9 @@
 
 | 프로그램 명 | 버전 명                                  |
 | :----- |:--------------------------------------|
-| Java   | 17 (각 모듈 `pom.xml` 기준) |
-| Spring Boot | 3.5.16 (`egovframe-boot-starter-parent` 5.1.0) |
-| Spring Cloud | 2025.0.3                              |
+| Java   | 17 (루트 `pom.xml`의 `--release 17`) |
+| Spring Boot / Cloud (기본값) | 4.1.4 / 2025.1.6 |
+| Spring Boot / Cloud (`-Pboot-4.2`) | 4.2.1 / 2026.0.1 |
 | Docker Desktop | 4.39.0 |
 | Open Search | 2.15.0 |
 | Python | 3.11.5 (Embedding 용 Model export 시 사용) |
@@ -77,18 +77,16 @@
  
 ## 빌드 (5.1.0)
 
-- 모든 모듈은 `org.egovframe.boot:egovframe-boot-starter-parent:5.1.0` 을 parent 로 사용하며 프로젝트 버전은 `5.1.0` 입니다. 대부분의 라이브러리 버전은 parent(Spring Boot 3.5.16 + 표준프레임워크 실행환경 5.1.0 BOM)가 관리합니다.
-- 모듈에서 사용하는 표준프레임워크 스타터(`egovframe-boot-starter-crypto` 5.1.0 — 대부분의 모듈, `egovframe-boot-starter-security` 5.1.0 — `EgovLogin`)와 parent 는 Maven 저장소(`https://maven.egovframe.go.kr/maven/`)에서 받을 수 있어야 합니다. 실행환경의 `-egov.N` 자체 빌드(예: Spring Security 6.5.11-egov.2)는 Maven Central 에 없습니다.
+- Spring Framework 7 호환성 검증용 조합입니다. 표준프레임워크 5.1의 공식 지원 버전과 다릅니다.
+- 모든 모듈이 루트 `pom.xml`을 상속합니다. Spring 계열은 Boot·Cloud BOM으로 관리하고 표준프레임워크 실행환경과 암호화·보안 스타터는 5.1.0을 사용합니다. [표준프레임워크 Maven 저장소](https://maven.egovframe.go.kr/maven/)에 접근할 수 있어야 합니다.
 - JDK 17 이상, Maven 3.9 권장.
-- [Build](.github/workflows/build.yml)에서는 Java 17 컴파일 기준을 유지하면서 JDK 17·21·25별로 루트에서 `mvn -B -ntp --fail-at-end -DfailIfNoTests=true verify`를 실행합니다. 11개 모듈 중 테스트가 실행되지 않은 모듈이 있으면 빌드가 실패합니다.
+- [Build](.github/workflows/build.yml)에서는 두 조합을 JDK 17·21·25에서 검증합니다. 11개 모듈별 기존 테스트 수(총 56건), 건너뜀 여부와 실행 JAR의 Spring 버전 및 Java 17 컴파일 기준을 확인합니다.
 - CI에서 업무 서비스는 `docker-compose/mysql`로 초기화한 MySQL을 사용합니다. ConfigServer와 EurekaServer는 임의 포트에서 독립적으로 기동해 내장 HSQLDB의 한글 초기 데이터·상태 응답과 서비스 등록 전 목록을 검증합니다.
 
 ```bash
-# 전체 모듈 빌드 (루트에서)
-mvn clean package -DskipTests
-
-# 테스트 (DB 를 사용하는 테스트는 ConfigServer(내장 HSQLDB)가 실행 중이어야 함)
-mvn test
+# 루트에서 실행합니다. DB 테스트에는 ConfigServer의 내장 HSQLDB 또는 CI와 같은 MySQL 설정이 필요합니다.
+mvn clean verify -DfailIfNoTests=true
+mvn clean verify -DfailIfNoTests=true -Pboot-4.2
 ```
 
 ## 프로젝트 구동 방법

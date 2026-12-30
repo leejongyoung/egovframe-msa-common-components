@@ -13,7 +13,7 @@
 | **Eureka** | 등록 |
 | **필수** | **Redis** (`spring.data.redis`, 기본 `localhost:6379`) — refreshToken·로그인 실패 횟수 저장 |
 | **DB** | JPA·QueryDSL, ConfigServer 공통 datasource (기본 내장 HSQLDB). 사용자 `MSATNUSERINFO`, 권한·롤 테이블 |
-| **보안** | 표준프레임워크 Security 간소화 스타터(`egovframe-boot-starter-security` 5.1.0, Spring Security 6.5.11-egov.2) — 권한·롤(URL 패턴) 조회용. 설정은 `Globals.Auth: security`, `org.egovframe.security.*`(`permitAllList` 등) |
+| **보안** | 표준프레임워크 Security 간소화 스타터(`egovframe-boot-starter-security` 5.1.0, Spring Security 7) — 권한·롤(URL 패턴) 조회용. 설정은 `Globals.Auth: security`, `org.egovframe.security.*`(`permitAllList` 등) |
 
 ※ **로그인정책(IP 제한 등)** 은 별도 모듈 `EgovLoginPolicy` (`/uat/uap`) 이다.
 

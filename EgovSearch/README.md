@@ -26,8 +26,8 @@
 | 프로그램 명 | 버전 명   |
 | :----- | :----- |
 | Java   | 17 이상 (본 모듈 `pom.xml` 기준) |
-| Spring Boot | 3.5.16 |
-| Spring Cloud | 2025.0.3 |
+| Spring Boot / Cloud (기본값) | 4.1.4 / 2025.1.6 |
+| Spring Boot / Cloud (`-Pboot-4.2`) | 4.2.1 / 2026.0.1 |
 | Docker Desktop | 4.39.0 |
 | Open Search | 2.15.0 |
 | Python | 3.11.5 (Embedding 용 Model export 시 사용) |

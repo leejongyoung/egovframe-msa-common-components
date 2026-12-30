@@ -3,12 +3,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 표준프레임워크 Boot Parent (Spring Boot 3.5.x / Spring Cloud 2025.0.x BOM 포함) -->
     <parent>
-        <groupId>org.egovframe.boot</groupId>
-        <artifactId>egovframe-boot-starter-parent</artifactId>
+        <groupId>egovframework</groupId>
+        <artifactId>egovframe-msa-common-components</artifactId>
         <version>5.1.0</version>
-        <relativePath/>
     </parent>
 
     <groupId>egovframework</groupId>
@@ -23,34 +21,6 @@
             <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
         </license>
     </licenses>
-
-    <properties>
-        <jjwt.version>0.12.6</jjwt.version>
-        <httpclient.version>4.5.14</httpclient.version>
-        <httpcore5.version>5.4.4</httpcore5.version>
-    </properties>
-
-    <repositories>
-        <repository>
-            <id>egovframe</id>
-            <url>https://maven.egovframe.go.kr/maven/</url>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </repository>
-    </repositories>
-
-    <dependencyManagement>
-        <dependencies>
-            <!-- CVE-2020-13956: eureka-client 전이 httpclient 4.5.3 상향
-                 (httpcore5.version: Parent 의 httpclient5 5.6.x 는 httpcore5 5.4+ 필요, Boot 기본 5.3.x 와 불일치) -->
-            <dependency>
-                <groupId>org.apache.httpcomponents</groupId>
-                <artifactId>httpclient</artifactId>
-                <version>${httpclient.version}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -70,16 +40,10 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
-        <!-- 표준프레임워크 암호화 (리액티브 환경이므로 Servlet 스타터 제외) -->
+        <!-- 표준프레임워크 암호화 -->
         <dependency>
             <groupId>org.egovframe.boot</groupId>
             <artifactId>egovframe-boot-starter-crypto</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.springframework.boot</groupId>
-                    <artifactId>spring-boot-starter-web</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <!-- JWT -->
         <dependency>

@@ -3,22 +3,32 @@ name: Build
 on:
   push:
     branches:
-      - main
-      - 'ci/**'
-  pull_request:
-    branches:
-      - main
+      - build/spring7-cloud-matrix
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Boot ${{ matrix.stack.boot }} · Cloud ${{ matrix.stack.cloud }} · JDK ${{ matrix.java }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         java: [17, 21, 25]
+        stack:
+          - boot: '4.1.4'
+            cloud: '2025.1.6'
+            framework: '7.0.12'
+            security: '7.1.4'
+            commons: '5.0.6'
+            profile: ''
+          - boot: '4.2.1'
+            cloud: '2026.0.1'
+            framework: '7.1.1'
+            security: '7.2.1'
+            commons: '5.1.1'
+            profile: '-Pboot-4.2'
 
     steps:
       - uses: actions/checkout@v6
@@ -49,4 +59,43 @@ jobs:
           EUREKA_CLIENT_ENABLED: 'false'
           DB_DRIVER: com.mysql.cj.jdbc.Driver
           DB_URL: jdbc:mysql://127.0.0.1:3306/com?connectionCollation=utf8mb4_unicode_ci
-        run: mvn -B -ntp --fail-at-end -DfailIfNoTests=true verify
+        run: mvn -B -ntp --fail-at-end -DfailIfNoTests=true ${{ matrix.stack.profile }} verify
+
+      - name: Check test execution and executable JARs
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+          from zipfile import ZipFile
+
+          baseline = {
+              'ConfigServer': 2, 'EurekaServer': 1, 'GatewayServer': 2, 'EgovMain': 2,
+              'EgovLogin': 8, 'EgovLoginPolicy': 2, 'EgovAuthor': 6, 'EgovBoard': 16,
+              'EgovCmmnCode': 1, 'EgovQuestionnaire': 8, 'EgovSearch': 8,
+          }
+          total = 0
+          for module, minimum in baseline.items():
+              target = Path(module, 'target')
+              tests = set()
+              for report in target.glob('surefire-reports/TEST-*.xml'):
+                  suite = ET.parse(report)
+                  assert suite.find(".//property[@name='java.specification.version']").get('value') == '${{ matrix.java }}'
+                  for case in suite.iter('testcase'):
+                      assert not any(case.find(tag) is not None for tag in ('failure', 'error', 'skipped')), report
+                      tests.add((case.get('classname'), case.get('name')))
+              assert len(tests) >= minimum, (module, len(tests), minimum)
+              total += len(tests)
+              with ZipFile(target / f'{module}.jar') as jar:
+                  libs = {Path(name).name for name in jar.namelist() if name.startswith('BOOT-INF/lib/')}
+                  assert 'spring-boot-${{ matrix.stack.boot }}.jar' in libs, module
+                  assert 'spring-core-${{ matrix.stack.framework }}.jar' in libs, module
+                  assert 'spring-cloud-commons-${{ matrix.stack.commons }}.jar' in libs, module
+                  for lib in libs:
+                      if lib.startswith('spring-security-'):
+                          assert lib.endswith('-${{ matrix.stack.security }}.jar'), lib
+                      assert not re.match(r'spring-(?:boot(?:-.*)?-3\.|(?:core|beans|context|web.*|orm|jdbc|aop|tx|expression|messaging)-6\.|cloud-.*-4\.|data-.*-3\.)', lib), lib
+                  app = jar.read(f'BOOT-INF/classes/egovframework/com/{module}Application.class')
+                  assert int.from_bytes(app[6:8], 'big') == 61, module
+              print(f'{module}: {len(tests)} tests, {module}.jar (Java 17)')
+          print(f'{total} tests, 0 skipped, {len(baseline)} executable JARs')

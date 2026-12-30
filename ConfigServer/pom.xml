@@ -3,12 +3,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 표준프레임워크 Boot Parent (Spring Boot 3.5.x / Spring Cloud 2025.0.x BOM 포함) -->
     <parent>
-        <groupId>org.egovframe.boot</groupId>
-        <artifactId>egovframe-boot-starter-parent</artifactId>
+        <groupId>egovframework</groupId>
+        <artifactId>egovframe-msa-common-components</artifactId>
         <version>5.1.0</version>
-        <relativePath/>
     </parent>
 
     <groupId>egovframework</groupId>
@@ -23,21 +21,6 @@
             <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
         </license>
     </licenses>
-
-    <properties>
-        <!-- Parent 의 httpclient5 5.6.x 는 httpcore5 5.4+ 필요, Boot 기본 5.3.x 와 불일치 -->
-        <httpcore5.version>5.4.4</httpcore5.version>
-    </properties>
-
-    <repositories>
-        <repository>
-            <id>egovframe</id>
-            <url>https://maven.egovframe.go.kr/maven/</url>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </repository>
-    </repositories>
 
     <dependencies>
         <dependency>
@@ -64,7 +47,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
