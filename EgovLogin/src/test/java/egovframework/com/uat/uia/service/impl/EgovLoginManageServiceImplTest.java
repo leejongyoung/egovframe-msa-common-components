@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 
 import egovframework.com.uat.uia.service.EgovLoginManageService;
@@ -21,7 +24,7 @@ class EgovLoginManageServiceImplTest {
 	EgovLoginManageService egovLoginManageService;
 
 	@Test
-	void actionLogin() {
+	void actionLogin(@Autowired AuthenticationManager authenticationManager) {
 		// given
 		LoginVO loginVO = new LoginVO();
 
@@ -37,6 +40,12 @@ class EgovLoginManageServiceImplTest {
 
 		assertThat(loginDTO.getUserSe()).isEqualTo(loginVO.getUserSe());
 		assertThat(loginDTO.getId()).isEqualTo(loginVO.getUserId());
+
+		// 토큰 발급 시 직접 부여한 관리자 권한과 계층에서 상속한 사용자 권한이 모두 필요합니다.
+		var authentication = authenticationManager.authenticate(
+				UsernamePasswordAuthenticationToken.unauthenticated(loginDTO.getId(), loginDTO.getPassword()));
+		assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority)
+				.contains("ROLE_ADMIN", "ROLE_USER");
 
 		log.debug("loginDTO, loginVO");
 		log.debug("getUserSe={}, {}", loginDTO.getUserSe(), loginVO.getUserSe());
