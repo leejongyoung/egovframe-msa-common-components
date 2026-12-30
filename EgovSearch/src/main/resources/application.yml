@@ -100,6 +100,9 @@ springdoc:
 
 opensearch:
   protocol: https
+  search:
+    response-timeout-ms: ${OPENSEARCH_SEARCH_RESPONSE_TIMEOUT_MS:3000}
+    deadline-ms: ${OPENSEARCH_SEARCH_DEADLINE_MS:10000}
   tls:
     handshake-timeout-ms: ${OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS:10000}
   url: ${OPENSEARCH_HOST:localhost}

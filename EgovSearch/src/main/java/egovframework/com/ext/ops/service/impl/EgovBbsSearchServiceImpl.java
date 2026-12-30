@@ -79,6 +79,8 @@ public class EgovBbsSearchServiceImpl extends EgovAbstractServiceImpl implements
         try {
             // 기본 검색 설정
             builder.index(indexName)
+                    // 통신이 끊긴 노드로 다시 전달하지 않도록 가까운 사본을 우선합니다.
+                    .preference("_local")
                     .trackScores(true)
                     .from(0)
                     .size(searchCount)

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch.core.SearchRequest;
 import org.opensearch.client.transport.OpenSearchTransport;
+import org.opensearch.client.transport.httpclient5.ApacheHttpClient5Options;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.net.ssl.SSLHandshakeException;
@@ -13,6 +14,9 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPOutputStream;
 
@@ -20,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -47,6 +50,8 @@ class EgovSearchClientTest {
         ReflectionTestUtils.setField(config, "protocol", "http");
         ReflectionTestUtils.setField(config, "url", "127.0.0.1");
         ReflectionTestUtils.setField(config, "port", port);
+        ReflectionTestUtils.setField(config, "responseTimeoutMs", 1000);
+        ReflectionTestUtils.setField(config, "searchDeadlineMs", 5000);
         return config;
     }
 
@@ -128,15 +133,73 @@ class EgovSearchClientTest {
     }
 
     @Test
-    void limitsNegotiationRecoveryToOneNewNodeSelection() throws IOException {
+    void switchesToAnotherNodeWhenAnEstablishedConnectionGoesSilent() throws Exception {
+        var release = new CountDownLatch(1);
+        var received = new AtomicBoolean();
+        var silent = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        silent.createContext("/articles/_search", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
+                received.set(true);
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        silent.start();
+        HttpServer healthy = searchServer(new AtomicBoolean(true), 7);
+        try {
+            EgovSearchClient config = config(silent.getAddress().getPort());
+            ReflectionTestUtils.setField(config, "additionalHosts", "127.0.0.1:" + healthy.getAddress().getPort());
+            OpenSearchClient client = config.openSearchClient();
+            try (var transport = client._transport()) {
+                var result = client.search(r -> r.index("articles").size(0), Void.class);
+                assertThat(received).isTrue();
+                assertThat(result.hits().total().value()).isEqualTo(7);
+            }
+        } finally {
+            release.countDown();
+            silent.stop(0);
+            healthy.stop(0);
+        }
+    }
+
+    private OpenSearchTransport transport() {
         var transport = mock(OpenSearchTransport.class);
+        when(transport.options()).thenReturn(ApacheHttpClient5Options.DEFAULT);
+        return transport;
+    }
+
+    @Test
+    void boundsTheWaitEvenWhenTheTransportNeverCompletes() throws IOException {
+        var transport = transport();
+        var pending = new CompletableFuture<>().orTimeout(3, TimeUnit.SECONDS);
+        when(transport.performRequestAsync(any(), any(), any())).thenReturn(pending);
+        var client = new BoundedSearchClient(transport, 3, 3000, 100);
+        assertThatThrownBy(() -> client.search(r -> r.index("articles"), Void.class))
+                .isInstanceOf(SocketTimeoutException.class);
+        assertThat(pending.isCancelled()).isTrue();
+    }
+
+    @Test
+    void rejectsUnboundedSearchTimeouts() {
+        for (String field : new String[] {"responseTimeoutMs", "searchDeadlineMs"}) {
+            var config = config(9200);
+            ReflectionTestUtils.setField(config, field, 0);
+            assertThatIllegalArgumentException().isThrownBy(config::openSearchClient);
+        }
+    }
+
+    @Test
+    void limitsNegotiationRecoveryToOneNewNodeSelection() throws IOException {
+        var transport = transport();
         var request = SearchRequest.of(r -> r.index("articles"));
         var second = new ProtocolNegotiationException("second connection closed");
-        when(transport.performRequest(same(request), any(), isNull()))
-                .thenThrow(new ProtocolNegotiationException("Unexpected input"))
-                .thenThrow(second).thenThrow(new AssertionError("unexpected third attempt"));
+        when(transport.performRequestAsync(same(request), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(new ProtocolNegotiationException("Unexpected input")))
+                .thenReturn(CompletableFuture.failedFuture(second)).thenThrow(new AssertionError("unexpected third attempt"));
 
-        assertThatThrownBy(() -> EgovSearchClient.clientFor(transport, 3).search(request, Void.class))
+        assertThatThrownBy(() -> new BoundedSearchClient(transport, 3, 1000, 5000).search(request, Void.class))
                 .isSameAs(second);
     }
 
@@ -151,10 +214,10 @@ class EgovSearchClientTest {
     }
 
     private void assertNoReplay(int hosts, SearchRequest request, IOException failure) throws IOException {
-        var transport = mock(OpenSearchTransport.class);
-        when(transport.performRequest(same(request), any(), isNull()))
-                .thenThrow(failure).thenThrow(new AssertionError("unexpected replay"));
-        assertThatThrownBy(() -> EgovSearchClient.clientFor(transport, hosts).search(request, Void.class))
+        var transport = transport();
+        when(transport.performRequestAsync(same(request), any(), any()))
+                .thenReturn(CompletableFuture.failedFuture(failure)).thenThrow(new AssertionError("unexpected replay"));
+        assertThatThrownBy(() -> new BoundedSearchClient(transport, hosts, 1000, 5000).search(request, Void.class))
                 .isSameAs(failure);
     }
 

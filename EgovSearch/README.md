@@ -262,7 +262,10 @@ optimum-cli export onnx -m jhgan/ko-sroberta-multitask .
   - 프로토콜·인증 정보·신뢰 저장소를 공유합니다. 신뢰할 수 있는 노드의 `호스트:포트`만 입력하고, HTTPS에서는 각 호스트가 해당 인증서의 SAN에 있어야 합니다. 스킴·사용자 정보·경로는 넣지 않습니다.
   - 접속 주소를 늘리는 것만으로 데이터가 복제되지는 않습니다. 노드 중단 시험 전 클러스터 정족수와 두 색인의 복제본 상태를 확인하세요.
   - 순차 재시작 중 마지막 접속 후보에서 연결 거부·끊김 또는 프로토콜 협상 오류가 발생하면 텍스트·벡터 검색은 노드를 한 번 더 선택합니다. 인증서 검증 실패·시간 초과·쓰기에는 이 추가 시도를 적용하지 않습니다. 다음 노드를 중단하기 전에는 클러스터 상태뿐 아니라 앱의 재접속과 검색 성공도 확인하세요.
-- `opensearch.tls.handshake-timeout-ms` : HTTPS 인증서 교환 대기 시간입니다. `OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS`에 양의 밀리초 값을 지정합니다. 기본값은 10,000입니다. TCP 연결·응답 제한 시간과 인증서 검증 기준은 바뀌지 않습니다.
+- `opensearch.tls.handshake-timeout-ms` : HTTPS 인증서 교환 대기 시간입니다. `OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS`에 양의 밀리초 값을 지정합니다. 기본값은 10,000입니다.
+- 텍스트·벡터 검색은 요청을 받은 노드의 샤드 사본을 우선 사용합니다. 해당 노드에 사본이 없으면 다른 노드로 전달할 수 있습니다.
+- `opensearch.search.response-timeout-ms` : 검색 시 노드에서 응답이 오지 않으면 SDK가 다른 접속 후보로 넘어가는 기준입니다. `OPENSEARCH_SEARCH_RESPONSE_TIMEOUT_MS` 기본값은 3,000ms입니다.
+- `opensearch.search.deadline-ms` : 첫 OpenSearch 검색 호출부터 노드 전환과 재선택을 포함해 결과를 기다리는 총 시간입니다. `OPENSEARCH_SEARCH_DEADLINE_MS` 기본값은 10,000ms입니다. 검색어 임베딩과 게이트웨이 처리 시간은 제외합니다. 두 검색 설정 모두 양의 밀리초로 지정하세요. 정상적인 장기 검색도 제한을 넘기면 실패할 수 있으므로 실제 검색 지연에 맞춰 조정하세요. 색인 쓰기에는 적용하지 않습니다.
 - 검색 서버 연결 실패, 색인 부재, 과부하 또는 서버 오류 시 텍스트·벡터 검색은 HTTP 503을 반환합니다. 검색 결과가 없는 정상 응답(HTTP 200)과 구분할 수 있습니다.
 - `opensearch.port` : Open Search 서버가 리스닝하고 있는 포트 번호 (`OPENSEARCH_PORT`). 기본 설정은 9200 이다.
 - `opensearch.username` : Open Search 유저명 (`OPENSEARCH_USERNAME`). 기본 설정은 `admin`
