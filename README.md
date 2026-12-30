@@ -80,8 +80,8 @@
 - Spring Framework 7 호환성 검증용 조합입니다. 표준프레임워크 5.1의 공식 지원 버전과 다릅니다.
 - 모든 모듈이 루트 `pom.xml`을 상속합니다. Spring 계열은 Boot·Cloud BOM으로 관리하고 표준프레임워크 실행환경과 암호화·보안 스타터는 5.1.0을 사용합니다. [표준프레임워크 Maven 저장소](https://maven.egovframe.go.kr/maven/)에 접근할 수 있어야 합니다.
 - JDK 17 이상, Maven 3.9 권장.
-- [Build](.github/workflows/build.yml)에서는 두 조합을 JDK 17·21·25에서 검증합니다. 11개 모듈별 기존 테스트 수(총 56건), 건너뜀 여부와 실행 JAR의 Spring 버전 및 Java 17 컴파일 기준을 확인합니다.
-- CI에서 업무 서비스는 `docker-compose/mysql`로 초기화한 MySQL을 사용합니다. ConfigServer와 EurekaServer는 임의 포트에서 독립적으로 기동해 내장 HSQLDB의 한글 초기 데이터·상태 응답과 서비스 등록 전 목록을 검증합니다.
+- [Build](.github/workflows/build.yml)에서는 두 조합을 JDK 17·21·25에서 검증합니다. 11개 모듈별 테스트 수(총 57건 이상), 건너뜀 여부와 실행 JAR의 Spring 버전 및 Java 17 컴파일 기준을 확인합니다.
+- CI에서 업무 서비스는 `docker-compose/mysql`로 초기화한 MySQL을 사용합니다. Boot 4.1은 테이블 이름의 대소문자를 구분하지 않고, 4.2는 구분합니다. ConfigServer와 EurekaServer는 임의 포트에서 독립적으로 기동해 내장 HSQLDB의 한글 초기 데이터·상태 응답과 서비스 등록 전 목록을 검증합니다.
 
 ```bash
 # 루트에서 실행합니다. DB 테스트에는 ConfigServer의 내장 HSQLDB 또는 CI와 같은 MySQL 설정이 필요합니다.
@@ -99,6 +99,7 @@ mvn clean verify -DfailIfNoTests=true -Pboot-4.2
    - 메모리 DB 이므로 기동할 때마다 `DATABASE/hsql/com_DDL_hsql.sql`, `com_DML_hsql.sql` 로 다시 초기화됨
    - MySQL 을 사용하려면 docker-compose/mysql 을 실행(`DATABASE/mysql` 로 초기화)하고 `HSQL_ENABLED=false`,
      `DB_DRIVER=com.mysql.cj.jdbc.Driver`, `DB_URL=jdbc:mysql://localhost:3306/com?connectionCollation=utf8mb4_unicode_ci` 지정
+   - Linux에서 테이블 이름의 대소문자를 구분하려면 새 MySQL 데이터 디렉터리를 초기화할 때 `MYSQL_LOWER_CASE_TABLE_NAMES=0`을 지정합니다. 기본값은 `1`입니다. 기존 데이터 디렉터리의 초기화 값은 변경하지 마세요.
 2. EurekaServer 실행
 3. GatewayServer 실행 (기본 포트 :9000)
 4. EgovMain 실행 (`/` 접속 시 로그인 화면으로 이동)

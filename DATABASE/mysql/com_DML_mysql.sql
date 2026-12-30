@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 아래순서로 기초데이터 입력
 
 -- ID Generation

@@ -22,12 +22,14 @@ jobs:
             framework: '7.0.12'
             security: '7.1.4'
             commons: '5.0.6'
+            lower_case_table_names: '1'
             profile: ''
           - boot: '4.2.1'
             cloud: '2026.0.1'
             framework: '7.1.1'
             security: '7.2.1'
             commons: '5.1.1'
+            lower_case_table_names: '0'
             profile: '-Pboot-4.2'
 
     steps:
@@ -41,6 +43,8 @@ jobs:
           cache: maven
 
       - name: Start MySQL for integration tests
+        env:
+          MYSQL_LOWER_CASE_TABLE_NAMES: ${{ matrix.stack.lower_case_table_names }}
         run: |
           docker compose -f docker-compose/mysql/docker-compose.yml up -d
           # 초기화 중인 임시 서버는 TCP 연결을 받지 않습니다.
@@ -72,7 +76,7 @@ jobs:
           baseline = {
               'ConfigServer': 2, 'EurekaServer': 1, 'GatewayServer': 2, 'EgovMain': 2,
               'EgovLogin': 8, 'EgovLoginPolicy': 2, 'EgovAuthor': 6, 'EgovBoard': 16,
-              'EgovCmmnCode': 1, 'EgovQuestionnaire': 8, 'EgovSearch': 8,
+              'EgovCmmnCode': 1, 'EgovQuestionnaire': 8, 'EgovSearch': 9,
           }
           total = 0
           for module, minimum in baseline.items():
