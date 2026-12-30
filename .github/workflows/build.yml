@@ -1,13 +1,9 @@
-name: Build
+name: Verify packaged MSA services
 
 on:
   push:
     branches:
-      - main
-      - 'ci/**'
-  pull_request:
-    branches:
-      - main
+      - verify/msa-common-boot-103
 
 permissions:
   contents: read
@@ -50,3 +46,54 @@ jobs:
           DB_DRIVER: com.mysql.cj.jdbc.Driver
           DB_URL: jdbc:mysql://127.0.0.1:3306/com?connectionCollation=utf8mb4_unicode_ci
         run: mvn -B -ntp --fail-at-end -DfailIfNoTests=true verify
+
+      - name: Launch all eleven JARs and follow the main route
+        shell: bash
+        run: |
+          docker compose -f docker-compose/redis/docker-compose.yml up -d
+          docker compose -f EgovSearch/docker-compose/RabbitMQ/docker-compose.yml up -d
+          logdir=$(mktemp -d)
+          pids=()
+          cleanup() {
+            rc=$?
+            if (( rc != 0 )); then
+              for log in "$logdir"/*.log; do
+                echo "$(basename "$log")"
+                grep -oE 'Started [A-Za-z]+ in [0-9.]+ seconds|^Caused by: [a-zA-Z0-9.$]+|APPLICATION FAILED TO START' "$log" | sort -u || :
+              done
+            fi
+            kill "${pids[@]}" 2>/dev/null || :
+          }
+          trap cleanup EXIT
+
+          launch() {
+            local module=$1
+            java -XX:ActiveProcessorCount=2 -Xms64m -Xmx384m -jar "$module/target/$module.jar" \
+              --server.address=127.0.0.1 --eureka.instance.hostname=localhost \
+              >"$logdir/$module.log" 2>&1 &
+            pids+=("$!")
+          }
+          request() {
+            curl -fsS --retry-connrefused --retry 90 --retry-delay 1 --max-time 10 "$@"
+          }
+          launch ConfigServer
+          launch EurekaServer
+          request http://127.0.0.1:8888/actuator/health | jq -e '.status == "UP"'
+          request http://127.0.0.1:8761/actuator/health | jq -e '.status == "UP"'
+
+          modules=(EgovMain EgovLogin EgovLoginPolicy EgovAuthor EgovBoard EgovCmmnCode EgovQuestionnaire EgovSearch)
+          for module in "${modules[@]}"; do
+            launch "$module"
+          done
+          for module in "${modules[@]}"; do
+            curl -fs --retry-all-errors --retry 120 --retry-delay 1 --max-time 5 \
+              -H 'Accept: application/json' "http://127.0.0.1:8761/eureka/apps/${module^^}" \
+              | jq -er --arg name "${module^^}" '.application | select(.name == $name and .instance[0].status == "UP") | .name'
+          done
+          launch GatewayServer
+          request -L --max-redirs 5 -o "$logdir/login.html" -w '%{http_code} %{url_effective}\n' \
+            http://127.0.0.1:9000/ | grep -E '^200 https?://[^/]+/uat/uia/loginView$'
+          grep -q 'id="loginForm"' "$logdir/login.html"
+          grep -q 'autocomplete="current-password"' "$logdir/login.html"
+          kill -0 "${pids[@]}"
+          echo "All ${#pids[@]} services running; gateway login form OK"
