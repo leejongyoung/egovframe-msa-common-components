@@ -50,6 +50,8 @@ class EgovSearchClientTest {
         ReflectionTestUtils.setField(config, "protocol", "http");
         ReflectionTestUtils.setField(config, "url", "127.0.0.1");
         ReflectionTestUtils.setField(config, "port", port);
+        ReflectionTestUtils.setField(config, "textIndex", "articles");
+        ReflectionTestUtils.setField(config, "vectorIndex", "embeddings");
         ReflectionTestUtils.setField(config, "responseTimeoutMs", 1000);
         ReflectionTestUtils.setField(config, "searchDeadlineMs", 5000);
         return config;
@@ -88,12 +90,12 @@ class EgovSearchClientTest {
         }
     }
 
-    private HttpServer searchServer(AtomicBoolean available, long count) throws IOException {
+    private HttpServer searchServer(String index, AtomicBoolean available, long count) throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/articles/_search", exchange -> {
+        server.createContext("/", exchange -> {
             try (exchange) {
                 exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
-                if (!available.get()) {
+                if (!available.get() || !exchange.getRequestURI().getPath().equals("/" + index + "/_search")) {
                     exchange.sendResponseHeaders(503, -1);
                     return;
                 }
@@ -113,8 +115,8 @@ class EgovSearchClientTest {
     @Test
     void searchesRecoveredNodeWhenLastEligibleNodeStops() throws Exception {
         var available = new AtomicBoolean(false);
-        HttpServer first = searchServer(available, 7);
-        HttpServer second = searchServer(new AtomicBoolean(true), 3);
+        HttpServer first = searchServer("articles", available, 7);
+        HttpServer second = searchServer("articles", new AtomicBoolean(true), 3);
         try {
             EgovSearchClient config = config(first.getAddress().getPort());
             ReflectionTestUtils.setField(config, "additionalHosts", "127.0.0.1:" + second.getAddress().getPort());
@@ -133,6 +135,28 @@ class EgovSearchClientTest {
     }
 
     @Test
+    void aFailedSearchDoesNotExcludeTheOnlyServingNodeForAnotherIndex() throws Exception {
+        HttpServer vector = searchServer("embeddings", new AtomicBoolean(true), 3);
+        HttpServer text = searchServer("articles", new AtomicBoolean(true), 7);
+        try {
+            var config = config(vector.getAddress().getPort());
+            ReflectionTestUtils.setField(config, "additionalHosts", "127.0.0.1:" + text.getAddress().getPort());
+            OpenSearchClient client = config.openSearchClient();
+            try (var transport = client._transport()) {
+                for (int i = 0; i < 3; i++) {
+                    assertThat(client.search(r -> r.index("articles").size(0), Void.class).hits().total().value())
+                            .isEqualTo(7);
+                    assertThat(client.search(r -> r.index("embeddings").size(0), Void.class).hits().total().value())
+                            .isEqualTo(3);
+                }
+            }
+        } finally {
+            vector.stop(0);
+            text.stop(0);
+        }
+    }
+
+    @Test
     void switchesToAnotherNodeWhenAnEstablishedConnectionGoesSilent() throws Exception {
         var release = new CountDownLatch(1);
         var received = new AtomicBoolean();
@@ -147,7 +171,7 @@ class EgovSearchClientTest {
             }
         });
         silent.start();
-        HttpServer healthy = searchServer(new AtomicBoolean(true), 7);
+        HttpServer healthy = searchServer("articles", new AtomicBoolean(true), 7);
         try {
             EgovSearchClient config = config(silent.getAddress().getPort());
             ReflectionTestUtils.setField(config, "additionalHosts", "127.0.0.1:" + healthy.getAddress().getPort());
@@ -175,7 +199,7 @@ class EgovSearchClientTest {
         var transport = transport();
         var pending = new CompletableFuture<>().orTimeout(3, TimeUnit.SECONDS);
         when(transport.performRequestAsync(any(), any(), any())).thenReturn(pending);
-        var client = new BoundedSearchClient(transport, 3, 3000, 100);
+        var client = new BoundedSearchClient(() -> transport, 3, 3000, 100);
         assertThatThrownBy(() -> client.search(r -> r.index("articles"), Void.class))
                 .isInstanceOf(SocketTimeoutException.class);
         assertThat(pending.isCancelled()).isTrue();
@@ -199,7 +223,7 @@ class EgovSearchClientTest {
                 .thenReturn(CompletableFuture.failedFuture(new ProtocolNegotiationException("Unexpected input")))
                 .thenReturn(CompletableFuture.failedFuture(second)).thenThrow(new AssertionError("unexpected third attempt"));
 
-        assertThatThrownBy(() -> new BoundedSearchClient(transport, 3, 1000, 5000).search(request, Void.class))
+        assertThatThrownBy(() -> new BoundedSearchClient(() -> transport, 3, 1000, 5000).search(request, Void.class))
                 .isSameAs(second);
     }
 
@@ -217,7 +241,7 @@ class EgovSearchClientTest {
         var transport = transport();
         when(transport.performRequestAsync(same(request), any(), any()))
                 .thenReturn(CompletableFuture.failedFuture(failure)).thenThrow(new AssertionError("unexpected replay"));
-        assertThatThrownBy(() -> new BoundedSearchClient(transport, hosts, 1000, 5000).search(request, Void.class))
+        assertThatThrownBy(() -> new BoundedSearchClient(() -> transport, hosts, 1000, 5000).search(request, Void.class))
                 .isSameAs(failure);
     }
 

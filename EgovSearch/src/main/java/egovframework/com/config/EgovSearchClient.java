@@ -6,20 +6,23 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.config.TlsConfig;
+import org.apache.hc.client5.http.impl.DefaultAuthenticationStrategy;
 import org.apache.hc.client5.http.impl.async.HttpAsyncClientBuilder;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
-import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
+import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
 import org.apache.hc.core5.ssl.SSLContextBuilder;
 import org.apache.hc.core5.util.Timeout;
 import org.opensearch.client.json.jackson.JacksonJsonpMapper;
 import org.opensearch.client.opensearch.OpenSearchClient;
-import org.opensearch.client.transport.OpenSearchTransport;
+import org.opensearch.client.transport.httpclient5.ApacheHttpClient5Transport;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5TransportBuilder;
+import org.opensearch.client.transport.httpclient5.internal.Node;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +30,7 @@ import org.springframework.context.annotation.Lazy;
 
 import javax.net.ssl.SSLContext;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 
 /**
@@ -53,6 +57,12 @@ public class EgovSearchClient {
 
         @Value("${opensearch.password}")
         private String password;
+
+        @Value("${opensearch.text.indexname}")
+        private String textIndex;
+
+        @Value("${opensearch.vector.indexname}")
+        private String vectorIndex;
 
         @Value("${opensearch.search.response-timeout-ms}")
         private int responseTimeoutMs;
@@ -100,40 +110,52 @@ public class EgovSearchClient {
                 final HttpHost[] hosts = hosts();
                 log.info("OpenSearch 연결 대상: {}개", hosts.length);
 
-                // 2. ObjectMapper 설정
                 ObjectMapper objectMapper = new ObjectMapper();
                 objectMapper.registerModule(new JavaTimeModule());
                 objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                JacksonJsonpMapper jacksonJsonpMapper = new JacksonJsonpMapper(objectMapper);
+                var mapper = new JacksonJsonpMapper(objectMapper);
 
-                // OpenSearch 전송 계층에서 gzip 응답을 해제하므로 HttpClient의 중복 해제를 끕니다.
-                // 3. HTTP 프로토콜인 경우 간단하게 생성
+                // SDK 기본 연결·응답 제한을 유지하고 gzip 해제와 재시도는 SDK에 맡깁니다.
+                var http = HttpAsyncClientBuilder.create()
+                                .setDefaultRequestConfig(RequestConfig.custom()
+                                                .setConnectTimeout(Timeout.ofMilliseconds(ApacheHttpClient5TransportBuilder.DEFAULT_CONNECT_TIMEOUT_MILLIS))
+                                                .setResponseTimeout(Timeout.ofMilliseconds(ApacheHttpClient5TransportBuilder.DEFAULT_RESPONSE_TIMEOUT_MILLIS))
+                                                .build())
+                                .setTargetAuthenticationStrategy(DefaultAuthenticationStrategy.INSTANCE)
+                                .disableContentCompression()
+                                .disableAutomaticRetries();
+                var pool = PoolingAsyncClientConnectionManagerBuilder.create();
                 if ("http".equalsIgnoreCase(protocol)) {
-                        log.info("HTTP 프로토콜 사용 - 간단한 클라이언트 생성");
-                        final OpenSearchTransport transport = ApacheHttpClient5TransportBuilder
-                                        .builder(hosts)
-                                        .setHttpClientConfigCallback(HttpAsyncClientBuilder::disableContentCompression)
-                                        .setMapper(jacksonJsonpMapper)
-                                        .build();
-                        log.info("=== OpenSearch Client Bean 초기화 완료 (HTTP) ===");
-                        return new BoundedSearchClient(transport, hosts.length, responseTimeoutMs, searchDeadlineMs);
+                        pool.setMaxConnPerRoute(ApacheHttpClient5TransportBuilder.DEFAULT_MAX_CONN_PER_ROUTE)
+                                        .setMaxConnTotal(ApacheHttpClient5TransportBuilder.DEFAULT_MAX_CONN_TOTAL);
+                } else {
+                        configureTls(hosts, http, pool);
                 }
 
-                // 4. HTTPS 프로토콜인 경우 인증 및 SSL 설정 (공식 문서 방식)
-                log.info("HTTPS 프로토콜 사용 - SSL 및 인증 설정");
+                // 노드 제외 기록은 SDK 전송 객체마다 다르지만 연결 풀과 I/O 스레드는 공유합니다.
+                var nodes = Arrays.stream(hosts).map(Node::new).toList();
+                var client = http.setConnectionManager(pool.build()).build();
+                var searches = new BoundedSearchClient(
+                                () -> new ApacheHttpClient5Transport(client, new Header[0], nodes, mapper,
+                                                null, null, null, null, false, false, false),
+                                hosts.length, responseTimeoutMs, searchDeadlineMs, textIndex, vectorIndex);
+                client.start();
+                return searches;
+        }
+
+        private void configureTls(HttpHost[] hosts, HttpAsyncClientBuilder http,
+                        PoolingAsyncClientConnectionManagerBuilder pool) throws Exception {
 
                 if (handshakeTimeoutMs <= 0) {
                         throw new IllegalArgumentException("opensearch.tls.handshake-timeout-ms must be positive");
                 }
 
-                // 4-1. Credentials 설정
                 final BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
                 final var credentials = new UsernamePasswordCredentials(username, password.toCharArray());
                 for (HttpHost host : hosts) {
                         credentialsProvider.setCredentials(new AuthScope(host), credentials);
                 }
 
-                // 4-2. SSLContext 생성 (키스토어 기반 인증서 검증)
                 SSLContextBuilder sslContextBuilder = SSLContextBuilder.create();
                 if (keystorePath != null && !keystorePath.isBlank()) {
                         sslContextBuilder.loadTrustMaterial(
@@ -145,34 +167,13 @@ public class EgovSearchClient {
                 }
                 final SSLContext sslContext = sslContextBuilder.build();
 
-                // 4-3. Transport 빌드 (공식 문서 방식)
-                final ApacheHttpClient5TransportBuilder builder = ApacheHttpClient5TransportBuilder.builder(hosts);
-
-                builder.setHttpClientConfigCallback(httpClientBuilder -> {
-                        // TLS 전략 설정 (호스트명 검증 활성화)
-                        final TlsStrategy tlsStrategy = ClientTlsStrategyBuilder.create()
-                                        .setSslContext(sslContext)
-                                        .build();
-
-                        // 연결 매니저 설정
-                        final PoolingAsyncClientConnectionManager connectionManager = PoolingAsyncClientConnectionManagerBuilder
-                                        .create()
-                                        .setTlsStrategy(tlsStrategy)
-                                        .setDefaultTlsConfig(TlsConfig.custom()
-                                                        .setHandshakeTimeout(Timeout.ofMilliseconds(handshakeTimeoutMs))
-                                                        .build())
-                                        .build();
-
-                        return httpClientBuilder
-                                        .disableContentCompression()
-                                        .setDefaultCredentialsProvider(credentialsProvider)
-                                        .setConnectionManager(connectionManager);
-                });
-
-                // 4-4. Transport 빌드
-                final OpenSearchTransport transport = builder.setMapper(jacksonJsonpMapper).build();
-                log.info("=== OpenSearch Client Bean 초기화 완료 (HTTPS with TLS verification) ===");
-
-                return new BoundedSearchClient(transport, hosts.length, responseTimeoutMs, searchDeadlineMs);
+                final TlsStrategy tlsStrategy = ClientTlsStrategyBuilder.create()
+                                .setSslContext(sslContext)
+                                .build();
+                pool.setTlsStrategy(tlsStrategy)
+                                .setDefaultTlsConfig(TlsConfig.custom()
+                                                .setHandshakeTimeout(Timeout.ofMilliseconds(handshakeTimeoutMs))
+                                                .build());
+                http.setDefaultCredentialsProvider(credentialsProvider);
         }
 }

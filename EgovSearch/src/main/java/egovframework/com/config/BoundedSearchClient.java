@@ -14,23 +14,29 @@ import org.opensearch.client.transport.OpenSearchTransport;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5Options;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5TransportBuilder;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
-/** 같은 전송 계층을 사용하되 검색에만 노드별 응답 제한과 전체 기한을 적용합니다. */
+/** 색인별로 검색 노드의 장애 이력을 분리하고 한 검색의 모든 시도에 같은 기한을 적용합니다. */
 @Slf4j
-final class BoundedSearchClient extends OpenSearchClient {
-    private final OpenSearchAsyncClient searches;
+final class BoundedSearchClient extends OpenSearchClient implements Closeable {
+    private final OpenSearchAsyncClient defaultSearch;
+    private final Map<String, OpenSearchAsyncClient> indexSearches;
     private final boolean multipleHosts;
     private final long budgetNanos;
 
-    BoundedSearchClient(OpenSearchTransport transport, int hostCount, int responseTimeoutMs, int deadlineMs) {
-        super(transport);
+    BoundedSearchClient(Supplier<OpenSearchTransport> transports, int hostCount, int responseTimeoutMs,
+                        int deadlineMs, String... indexes) {
+        super(transports.get());
         multipleHosts = hostCount > 1;
         budgetNanos = TimeUnit.MILLISECONDS.toNanos(deadlineMs);
         // 요청별 설정은 SDK 기본값을 대체하므로 기존 TCP 연결 제한도 유지합니다.
@@ -40,26 +46,41 @@ final class BoundedSearchClient extends OpenSearchClient {
                 .setConnectionRequestTimeout(connect)
                 .setResponseTimeout(Timeout.ofMilliseconds(Math.min(responseTimeoutMs, deadlineMs)))
                 .build();
-        var options = (ApacheHttpClient5Options) transport.options();
-        searches = new OpenSearchAsyncClient(transport, options.toBuilder().setRequestConfig(config).build());
+        var options = ((ApacheHttpClient5Options) _transport().options()).toBuilder().setRequestConfig(config).build();
+        defaultSearch = new OpenSearchAsyncClient(_transport(), options);
+        indexSearches = new HashMap<>();
+        if (multipleHosts) {
+            for (String index : indexes) {
+                indexSearches.computeIfAbsent(index, key -> new OpenSearchAsyncClient(transports.get(), options));
+            }
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        // 모든 전송 객체가 같은 HTTP 클라이언트를 사용합니다.
+        _transport().close();
     }
 
     @Override
     public <T> SearchResponse<T> search(SearchRequest request, Class<T> type) throws IOException {
         long deadline = System.nanoTime() + budgetNanos;
+        var searches = request.index().size() == 1
+                ? indexSearches.getOrDefault(request.index().get(0), defaultSearch) : defaultSearch;
         try {
-            return searchUntil(request, type, deadline);
+            return searchUntil(searches, request, type, deadline);
         } catch (ProtocolNegotiationException | ConnectException | ConnectionClosedException | NoHttpResponseException e) {
             if (!multipleHosts || request.scroll() != null || deadline - System.nanoTime() <= 0) {
                 throw e;
             }
             // 마지막 후보가 끊기면 SDK가 다음 요청에서 복귀 노드를 다시 고릅니다.
             log.debug("OpenSearch 연결 중단으로 검색 노드 재선택", e);
-            return searchUntil(request, type, deadline);
+            return searchUntil(searches, request, type, deadline);
         }
     }
 
-    private <T> SearchResponse<T> searchUntil(SearchRequest request, Class<T> type, long deadline) throws IOException {
+    private <T> SearchResponse<T> searchUntil(OpenSearchAsyncClient searches, SearchRequest request, Class<T> type,
+                                              long deadline) throws IOException {
         var result = searches.search(request, type);
         try {
             return result.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
