@@ -10,7 +10,6 @@ import egovframework.com.ext.ops.service.BoardVO;
 import egovframework.com.ext.ops.service.BoardVectorVO;
 import egovframework.com.ext.ops.service.EgovBbsSearchService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.FieldValue;
@@ -20,6 +19,7 @@ import org.opensearch.client.opensearch.core.SearchRequest;
 import org.opensearch.client.opensearch.core.SearchResponse;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 
 @Service("opsEgovBbsSearchService")
 @RequiredArgsConstructor
-@Slf4j
 public class EgovBbsSearchServiceImpl extends EgovAbstractServiceImpl implements EgovBbsSearchService, InitializingBean {
 
     @Value("${opensearch.text.indexname}")
@@ -94,8 +93,11 @@ public class EgovBbsSearchServiceImpl extends EgovAbstractServiceImpl implements
             return createPagedResult(searchResults, pageIndex, pageSize, searchCount, searchResponse.hits().total().value());
 
         } catch (IOException | OpenSearchException e) {
-            log.error("Error occurred during search process : {}", e.getMessage());
-            return null;
+            if (e instanceof OpenSearchException failure && failure.status() < 500
+                    && failure.status() != 404 && failure.status() != 429) {
+                throw failure;
+            }
+            throw new DataAccessResourceFailureException("OpenSearch unavailable: " + indexName, e);
         }
     }
 

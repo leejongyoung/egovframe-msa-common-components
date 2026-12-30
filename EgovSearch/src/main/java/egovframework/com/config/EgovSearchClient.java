@@ -6,6 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.config.TlsConfig;
 import org.apache.hc.client5.http.impl.async.HttpAsyncClientBuilder;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
@@ -14,6 +15,7 @@ import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
 import org.apache.hc.core5.ssl.SSLContextBuilder;
+import org.apache.hc.core5.util.Timeout;
 import org.opensearch.client.json.jackson.JacksonJsonpMapper;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.transport.OpenSearchTransport;
@@ -46,6 +48,9 @@ public class EgovSearchClient {
 
         @Value("${opensearch.password}")
         private String password;
+
+        @Value("${opensearch.tls.handshake-timeout-ms}")
+        private long handshakeTimeoutMs;
 
         @Value("${opensearch.keystore.path:}")
         private String keystorePath;
@@ -84,6 +89,10 @@ public class EgovSearchClient {
                 // 4. HTTPS 프로토콜인 경우 인증 및 SSL 설정 (공식 문서 방식)
                 log.info("HTTPS 프로토콜 사용 - SSL 및 인증 설정");
 
+                if (handshakeTimeoutMs <= 0) {
+                        throw new IllegalArgumentException("opensearch.tls.handshake-timeout-ms must be positive");
+                }
+
                 // 4-1. Credentials 설정
                 final BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
                 credentialsProvider.setCredentials(
@@ -115,6 +124,9 @@ public class EgovSearchClient {
                         final PoolingAsyncClientConnectionManager connectionManager = PoolingAsyncClientConnectionManagerBuilder
                                         .create()
                                         .setTlsStrategy(tlsStrategy)
+                                        .setDefaultTlsConfig(TlsConfig.custom()
+                                                        .setHandshakeTimeout(Timeout.ofMilliseconds(handshakeTimeoutMs))
+                                                        .build())
                                         .build();
 
                         return httpClientBuilder

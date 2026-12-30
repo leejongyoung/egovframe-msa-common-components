@@ -258,6 +258,8 @@ optimum-cli export onnx -m jhgan/ko-sroberta-multitask .
 
 - `opensearch.protocol` : Open Search 서버와의 통신 프로토콜 설정. 기본적으로 `https`로 지정되어 있다.
 - `opensearch.url` : Open Search 서버의 호스트 주소 (`OPENSEARCH_HOST`, 기본 `localhost`)
+- `opensearch.tls.handshake-timeout-ms` : HTTPS 인증서 교환 대기 시간입니다. `OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS`에 양의 밀리초 값을 지정합니다. 기본값은 10,000입니다. TCP 연결·응답 제한 시간과 인증서 검증 기준은 바뀌지 않습니다.
+- 검색 서버 연결 실패, 색인 부재, 과부하 또는 서버 오류 시 텍스트·벡터 검색은 HTTP 503을 반환합니다. 검색 결과가 없는 정상 응답(HTTP 200)과 구분할 수 있습니다.
 - `opensearch.port` : Open Search 서버가 리스닝하고 있는 포트 번호 (`OPENSEARCH_PORT`). 기본 설정은 9200 이다.
 - `opensearch.username` : Open Search 유저명 (`OPENSEARCH_USERNAME`). 기본 설정은 `admin`
 - `opensearch.password` : Open Search 패스워드 (`OPENSEARCH_PASSWORD`). `docker-compose.yml`에서 최초 설정한 비번을 설정한다.

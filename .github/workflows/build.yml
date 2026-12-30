@@ -76,7 +76,7 @@ jobs:
           baseline = {
               'ConfigServer': 2, 'EurekaServer': 1, 'GatewayServer': 2, 'EgovMain': 2,
               'EgovLogin': 8, 'EgovLoginPolicy': 2, 'EgovAuthor': 6, 'EgovBoard': 16,
-              'EgovCmmnCode': 1, 'EgovQuestionnaire': 8, 'EgovSearch': 11,
+              'EgovCmmnCode': 1, 'EgovQuestionnaire': 8, 'EgovSearch': 13,
           }
           total = 0
           for module, minimum in baseline.items():

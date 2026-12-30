@@ -100,6 +100,8 @@ springdoc:
 
 opensearch:
   protocol: https
+  tls:
+    handshake-timeout-ms: ${OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS:10000}
   url: ${OPENSEARCH_HOST:localhost}
   port: ${OPENSEARCH_PORT:9200}
   username: ${OPENSEARCH_USERNAME:admin}
