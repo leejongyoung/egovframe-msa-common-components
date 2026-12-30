@@ -258,6 +258,9 @@ optimum-cli export onnx -m jhgan/ko-sroberta-multitask .
 
 - `opensearch.protocol` : Open Search 서버와의 통신 프로토콜 설정. 기본적으로 `https`로 지정되어 있다.
 - `opensearch.url` : Open Search 서버의 호스트 주소 (`OPENSEARCH_HOST`, 기본 `localhost`)
+- `opensearch.additional-hosts` : 같은 클러스터의 추가 주소를 `OPENSEARCH_ADDITIONAL_HOSTS=search2:9200,search3:9200`처럼 지정할 수 있습니다. 기존 주소와 함께 요청을 분산하므로 대기 전용 주소가 아닙니다. 비워 두면 기존 주소 하나만 사용합니다.
+  - 프로토콜·인증 정보·신뢰 저장소를 공유합니다. 신뢰할 수 있는 노드의 `호스트:포트`만 입력하고, HTTPS에서는 각 호스트가 해당 인증서의 SAN에 있어야 합니다. 스킴·사용자 정보·경로는 넣지 않습니다.
+  - 접속 주소를 늘리는 것만으로 데이터가 복제되지는 않습니다. 노드 중단 시험 전 클러스터 정족수와 두 색인의 복제본 상태를 확인하세요.
 - `opensearch.tls.handshake-timeout-ms` : HTTPS 인증서 교환 대기 시간입니다. `OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS`에 양의 밀리초 값을 지정합니다. 기본값은 10,000입니다. TCP 연결·응답 제한 시간과 인증서 검증 기준은 바뀌지 않습니다.
 - 검색 서버 연결 실패, 색인 부재, 과부하 또는 서버 오류 시 텍스트·벡터 검색은 HTTP 503을 반환합니다. 검색 결과가 없는 정상 응답(HTTP 200)과 구분할 수 있습니다.
 - `opensearch.port` : Open Search 서버가 리스닝하고 있는 포트 번호 (`OPENSEARCH_PORT`). 기본 설정은 9200 이다.

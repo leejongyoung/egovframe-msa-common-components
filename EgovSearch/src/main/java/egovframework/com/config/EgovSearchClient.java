@@ -26,6 +26,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
 import javax.net.ssl.SSLContext;
+import java.net.URI;
+import java.util.LinkedHashSet;
 
 /**
  * OpenSearch 클라이언트 설정
@@ -43,6 +45,9 @@ public class EgovSearchClient {
         @Value("${opensearch.port}")
         private int port;
 
+        @Value("${opensearch.additional-hosts:}")
+        private String additionalHosts;
+
         @Value("${opensearch.username}")
         private String username;
 
@@ -58,14 +63,33 @@ public class EgovSearchClient {
         @Value("${opensearch.keystore.password:changeit}")
         private String keystorePassword;
 
+        private HttpHost[] hosts() {
+                HttpHost primary = new HttpHost(protocol, url, port);
+                if (additionalHosts == null || additionalHosts.isBlank()) {
+                        return new HttpHost[] { primary };
+                }
+
+                var hosts = new LinkedHashSet<HttpHost>();
+                hosts.add(primary);
+                for (String address : additionalHosts.split(",", -1)) {
+                        URI endpoint = URI.create("//" + address.strip());
+                        if (endpoint.getHost() == null || endpoint.getPort() < 1 || endpoint.getPort() > 65535
+                                        || endpoint.getUserInfo() != null || !endpoint.getPath().isEmpty()
+                                        || endpoint.getQuery() != null || endpoint.getFragment() != null) {
+                                throw new IllegalArgumentException("opensearch.additional-hosts requires host:port entries");
+                        }
+                        hosts.add(new HttpHost(protocol, endpoint.getHost(), endpoint.getPort()));
+                }
+                return hosts.toArray(HttpHost[]::new);
+        }
+
         @Bean
         @Lazy
         OpenSearchClient openSearchClient() throws Exception {
                 log.info("=== OpenSearch Client Bean 초기화 시작 ===");
 
-                // 1. HttpHost 생성
-                final HttpHost host = new HttpHost(protocol, url, port);
-                log.info("HttpHost 생성 완료: {}://{}:{}", protocol, url, port);
+                final HttpHost[] hosts = hosts();
+                log.info("OpenSearch 연결 대상: {}개", hosts.length);
 
                 // 2. ObjectMapper 설정
                 ObjectMapper objectMapper = new ObjectMapper();
@@ -78,7 +102,7 @@ public class EgovSearchClient {
                 if ("http".equalsIgnoreCase(protocol)) {
                         log.info("HTTP 프로토콜 사용 - 간단한 클라이언트 생성");
                         final OpenSearchTransport transport = ApacheHttpClient5TransportBuilder
-                                        .builder(host)
+                                        .builder(hosts)
                                         .setHttpClientConfigCallback(HttpAsyncClientBuilder::disableContentCompression)
                                         .setMapper(jacksonJsonpMapper)
                                         .build();
@@ -95,9 +119,10 @@ public class EgovSearchClient {
 
                 // 4-1. Credentials 설정
                 final BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-                credentialsProvider.setCredentials(
-                                new AuthScope(host),
-                                new UsernamePasswordCredentials(username, password.toCharArray()));
+                final var credentials = new UsernamePasswordCredentials(username, password.toCharArray());
+                for (HttpHost host : hosts) {
+                        credentialsProvider.setCredentials(new AuthScope(host), credentials);
+                }
 
                 // 4-2. SSLContext 생성 (키스토어 기반 인증서 검증)
                 SSLContextBuilder sslContextBuilder = SSLContextBuilder.create();
@@ -112,7 +137,7 @@ public class EgovSearchClient {
                 final SSLContext sslContext = sslContextBuilder.build();
 
                 // 4-3. Transport 빌드 (공식 문서 방식)
-                final ApacheHttpClient5TransportBuilder builder = ApacheHttpClient5TransportBuilder.builder(host);
+                final ApacheHttpClient5TransportBuilder builder = ApacheHttpClient5TransportBuilder.builder(hosts);
 
                 builder.setHttpClientConfigCallback(httpClientBuilder -> {
                         // TLS 전략 설정 (호스트명 검증 활성화)

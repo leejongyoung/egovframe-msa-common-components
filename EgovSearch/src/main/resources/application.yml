@@ -104,6 +104,7 @@ opensearch:
     handshake-timeout-ms: ${OPENSEARCH_TLS_HANDSHAKE_TIMEOUT_MS:10000}
   url: ${OPENSEARCH_HOST:localhost}
   port: ${OPENSEARCH_PORT:9200}
+  additional-hosts: ${OPENSEARCH_ADDITIONAL_HOSTS:}
   username: ${OPENSEARCH_USERNAME:admin}
   password: ${OPENSEARCH_PASSWORD:yourStrongPassword123!} # docker-compose/Opensearch 기본값, 운영 시 환경변수 지정
   keystore:
